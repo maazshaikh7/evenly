@@ -1,25 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addMember, deleteTx, logActivity, saveTx } from '../lib/api.js';
-import { clearDraft, peekDraft } from '../lib/draft.js';
-import { imageToBase64 } from '../lib/image.js';
 import { CATEGORIES } from '../lib/categories.js';
 import { CURRENCIES, fetchRate } from '../lib/currency.js';
 import { formatMoney, fromCents, toCents, todayISO, uid } from '../lib/money.js';
 import { SPLIT_MODES, computePayers, computeSplit, itemizedTotalCents, shareOf } from '../lib/splits.js';
-import { accessToken } from '../lib/supabase.js';
 import { toast } from '../lib/toast.js';
 import { Avatar, Segmented, TopBar } from './ui.jsx';
 
 const centsMapToAmounts = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, fromCents(v)]));
 
 export default function ExpenseForm({ group, members, allMembers = members, me, tx, amAdmin, upgraded, onDone }) {
-  // A prepared expense from the assistant, if one is waiting.
-  const [draft] = useState(() => (tx ? null : peekDraft(group.id)));
-  useEffect(() => clearDraft, []);
-  const meta = tx?.split_meta || draft || {};
+  const meta = tx?.split_meta || {};
   // Removed people stay on expenses they were already part of, so editing doesn't change old splits.
   const keep = (m) => !m.archived || (tx && (tx.paid_by[m.id] !== undefined || tx.split[m.id] !== undefined));
-  const base = () => [...members, ...allMembers.filter((m) => m.archived && keep(m)), ...(draft?.extraPeople || [])]
+  const base = () => [...members, ...allMembers.filter((m) => m.archived && keep(m))]
     .filter((m, i, a) => a.findIndex((x) => x.id === m.id) === i);
   const [people, setPeople] = useState(base);
   useEffect(() => {
@@ -28,33 +22,26 @@ export default function ExpenseForm({ group, members, allMembers = members, me, 
   }, [members, allMembers]); // eslint-disable-line
   const ids = people.map((m) => m.id);
 
-  const src = tx || draft;
-  const [description, setDescription] = useState(src?.description || '');
-  const [amount, setAmount] = useState(src ? String(src.amount) : '');
-  const [currency, setCurrency] = useState(src?.currency || group.currency);
-  const [rate, setRate] = useState(tx ? String(Number(tx.fx_rate)) : draft?.rate ? String(draft.rate) : '1');
-  const [rateState, setRateState] = useState(tx ? 'saved' : draft?.rate ? 'auto' : 'idle');
-  const [date, setDate] = useState(src?.date || todayISO());
-  const [category, setCategory] = useState(src?.category || 'food');
-  const [notes, setNotes] = useState(src?.notes || '');
+  const [description, setDescription] = useState(tx?.description || '');
+  const [amount, setAmount] = useState(tx ? String(tx.amount) : '');
+  const [currency, setCurrency] = useState(tx?.currency || group.currency);
+  const [rate, setRate] = useState(tx ? String(Number(tx.fx_rate)) : '1');
+  const [rateState, setRateState] = useState(tx ? 'saved' : 'idle');
+  const [date, setDate] = useState(tx?.date || todayISO());
+  const [category, setCategory] = useState(tx?.category || 'food');
+  const [notes, setNotes] = useState(tx?.notes || '');
   const [payMode, setPayMode] = useState(meta.payMode || 'single');
   const [payer, setPayer] = useState(meta.payer || Object.keys(tx?.paid_by || {})[0] || me);
   const [payValues, setPayValues] = useState(meta.payValues || {});
   const [mode, setMode] = useState(meta.mode || 'equal');
   const [included, setIncluded] = useState(meta.included || members.map((m) => m.id));
-  useEffect(() => {
-    // A draft in another currency still needs its exchange rate.
-    if (draft && draft.currency !== group.currency && !draft.rate) loadRate(draft.currency, draft.date);
-  }, []); // eslint-disable-line
   const [values, setValues] = useState(meta.values || { exact: {}, percent: {}, shares: {} });
   const [items, setItems] = useState(meta.items || []);
   const [tax, setTax] = useState(meta.tax || '');
   const [tip, setTip] = useState(meta.tip || '');
   const [newPerson, setNewPerson] = useState('');
   const [busy, setBusy] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
-  const fileRef = useRef(null);
 
   const foreign = currency !== group.currency;
 
@@ -114,46 +101,6 @@ export default function ExpenseForm({ group, members, allMembers = members, me, 
   const updateItem = (id, patch) => setItems((xs) => xs.map((it) => (it.id === id ? { ...it, ...patch } : it)));
   const addItem = () => setItems((xs) => [...xs, { id: uid(), name: '', price: '', people: [...included] }]);
 
-  const scanReceipt = async (file) => {
-    if (!file) return;
-    setScanning(true);
-    try {
-      const image = await imageToBase64(file);
-      const token = await accessToken();
-      const res = await fetch('/api/scan-receipt', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ image, mediaType: 'image/jpeg' }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Receipt scanning isn’t set up on this server.');
-      const everyone = [...included];
-      if (data.merchant && !description) setDescription(data.merchant);
-      const scanDate = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) && data.date <= todayISO() ? data.date : date;
-      setDate(scanDate);
-      const scanCur = data.currency && CURRENCIES.includes(data.currency) ? data.currency : currency;
-      setCurrency(scanCur);
-      loadRate(scanCur, scanDate);
-      if (data.category && CATEGORIES.some((c) => c.id === data.category)) setCategory(data.category);
-      const scanned = (data.items || []).map((it) => ({ id: uid(), name: it.name || '', price: String(it.price ?? ''), people: everyone }));
-      if (scanned.length) {
-        setItems(scanned);
-        setTax(data.tax ? String(data.tax) : '');
-        setTip(data.tip ? String(data.tip) : '');
-        setMode('itemized');
-        toast(`Found ${scanned.length} items. Tap names to say who had what.`);
-      } else if (data.total) {
-        setAmount(String(data.total));
-        toast('Read the total. Items weren’t clear enough to list.');
-      }
-    } catch (e) {
-      toast(e.message, 'error');
-    } finally {
-      setScanning(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
   const save = async () => {
     if (errors.length) { setShowErrors(true); return; }
     setBusy(true);
@@ -204,12 +151,6 @@ export default function ExpenseForm({ group, members, allMembers = members, me, 
       />
 
       <div className="form">
-        <button type="button" className="scan-btn" onClick={() => fileRef.current?.click()} disabled={scanning}>
-          <span aria-hidden="true">📷</span>
-          <span>{scanning ? 'Reading receipt…' : 'Scan a receipt'}<small>Fills in items and prices for you</small></span>
-        </button>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => scanReceipt(e.target.files?.[0])} />
-
         <div className="amount-row">
           <select className="cur-select" value={currency} aria-label="Currency"
             onChange={(e) => changeCurrency(e.target.value)}>

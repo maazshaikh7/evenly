@@ -10,7 +10,6 @@ import BalancesTab from './BalancesTab.jsx';
 import StatsTab from './StatsTab.jsx';
 import ActivityTab from './ActivityTab.jsx';
 import StatementTab from './StatementTab.jsx';
-import Assistant from './Assistant.jsx';
 import ExpenseForm from './ExpenseForm.jsx';
 import SettleForm from './SettleForm.jsx';
 import Settings from './Settings.jsx';
@@ -87,7 +86,6 @@ export default function GroupPage({ groupId, sub, query }) {
       initial={{ from: query.get('from'), to: query.get('to'), amount: query.get('amount') }} />;
   }
   if (sub[0] === 'settings') return <Settings {...ctx} onDone={back} />;
-  if (sub[0] === 'assistant') return <Assistant {...ctx} onDone={back} />;
 
   const myNet = net[me] || 0;
   const mine = balanceText(myNet, group.currency);
@@ -129,14 +127,9 @@ export default function GroupPage({ groupId, sub, query }) {
         {tab === 'activity' && <ActivityTab {...ctx} tick={activityTick} />}
       </div>
 
-      <div className="fab-row">
-        <button className="fab secondary" onClick={() => go(`g/${groupId}/assistant`)} aria-label="Ask the assistant">
-          <span aria-hidden="true">✨</span> Ask
-        </button>
-        <button className="fab" onClick={() => go(`g/${groupId}/add`)}>
-          <span aria-hidden="true">＋</span> Add expense
-        </button>
-      </div>
+      <button className="fab" onClick={() => go(`g/${groupId}/add`)}>
+        <span aria-hidden="true">＋</span> Add expense
+      </button>
     </div>
   );
 }

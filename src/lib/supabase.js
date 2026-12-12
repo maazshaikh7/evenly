@@ -18,8 +18,3 @@ export async function currentUserId() {
   const { data } = await supabase.auth.getSession();
   return data.session?.user?.id;
 }
-
-export async function accessToken() {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token;
-}
