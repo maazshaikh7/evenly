@@ -160,7 +160,7 @@ export default function ExpenseForm({ group, members, allMembers = members, me, 
             <div className="amount-input readonly" aria-live="polite">{fromCents(totalCents).toFixed(2)}</div>
           ) : (
             <input className="amount-input" inputMode="decimal" placeholder="0.00" value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" autoFocus={!tx} />
+              onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" />
           )}
         </div>
         {mode === 'itemized' && <p className="hint center">Total is worked out from the items below.</p>}

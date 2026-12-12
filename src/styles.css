@@ -41,6 +41,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+html { touch-action: manipulation; }
+body { overflow-x: hidden; }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -55,6 +57,7 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; }
 code { font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 
 .app {
@@ -101,9 +104,10 @@ code { font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-
 .text-btn.small { font-size: 0.85rem; padding: 4px; }
 .icon-btn {
   background: none; border: 0; width: 40px; height: 40px; border-radius: 50%;
-  font-size: 1.25rem; display: inline-grid; place-items: center; color: var(--ink);
+  font-size: 1.5rem; line-height: 1; display: inline-grid; place-items: center; color: var(--ink);
 }
 .icon-btn:hover { background: var(--surface-2); }
+.icon-btn.chev { font-size: 2.2rem; padding-bottom: 4px; }
 
 /* ── Top bar ── */
 .topbar {
@@ -118,7 +122,7 @@ code { font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-
 .topbar-side.right { justify-content: flex-end; }
 
 /* ── Home ── */
-.home-head { display: flex; justify-content: space-between; align-items: center; padding: 20px 0 24px; }
+.home-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 0 24px; }
 .wordmark { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; display: flex; align-items: center; gap: 10px; }
 .bars { display: inline-flex; flex-direction: column; gap: 4px; background: var(--hero-bg); padding: 8px 7px; border-radius: 10px; }
 .bars i { display: block; width: 18px; height: 5px; background: var(--accent); border-radius: 3px; }
@@ -176,9 +180,9 @@ textarea { resize: vertical; }
 .hero.neg .hero-amount { color: var(--hero-neg); }
 .hero .btn { background: var(--accent); color: var(--accent-ink); border: 0; }
 
-.tabs { display: flex; gap: 4px; margin: 16px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; gap: 2px; margin: 16px 0 12px; overflow-x: auto; scrollbar-width: none; }
 .tabs button {
-  flex: 1; background: none; border: 0; padding: 10px 6px; font-weight: 600; color: var(--ink-2);
+  flex: 1 0 auto; background: none; border: 0; padding: 10px 2px; font-weight: 600; font-size: clamp(0.78rem, 3.5vw, 0.95rem); color: var(--ink-2); white-space: nowrap;
   border-bottom: 3px solid transparent;
 }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
@@ -219,7 +223,7 @@ textarea { resize: vertical; }
 .seesaw-who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seesaw-track { position: relative; height: 12px; background: var(--surface-2); border-radius: 7px; }
 .seesaw-track::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--line); transform: translateX(-1px); }
-.seesaw-bar { position: absolute; top: 0; bottom: 0; border-radius: 7px; transition: width 0.4s ease; }
+.seesaw-bar { position: absolute; top: 0; bottom: 0; border-radius: 7px; }
 .seesaw-bar.pos { background: var(--pos); }
 .seesaw-bar.neg { background: var(--neg); }
 .seesaw-amt { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.92rem; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
@@ -340,17 +344,17 @@ textarea { resize: vertical; }
 
 /* Sheet, empty, notice, toast, spinner */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(10, 15, 25, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
-.sheet { background: var(--bg); width: 100%; max-width: 560px; border-radius: 24px 24px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); max-height: 90vh; overflow: auto; }
+.sheet { background: var(--bg); width: 100%; max-width: 560px; border-radius: 24px 24px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); max-height: 90vh; overflow: auto; overscroll-behavior: contain; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .empty { text-align: center; padding: 40px 16px; display: grid; gap: 10px; justify-items: center; }
 .empty-emoji { font-size: 2.6rem; }
 .empty h3 { font-size: 1.15rem; }
 .empty p { color: var(--ink-2); max-width: 32ch; }
 .notice { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; max-width: 420px; display: grid; gap: 10px; }
-.toasts { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top, 0px)); display: grid; justify-items: center; gap: 8px; z-index: 30; pointer-events: none; padding: 0 16px; }
+.toasts { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); display: grid; justify-items: center; gap: 8px; z-index: 30; pointer-events: none; padding: 0 16px; }
 .toast { background: var(--hero-bg); color: var(--hero-ink); padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 0.92rem; box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.4); animation: toast-in 0.25s ease; max-width: 100%; }
 .toast.error { background: var(--neg); color: #fff; }
-@keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } }
 .spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -413,3 +417,20 @@ textarea { resize: vertical; }
 .personal-page .tx-list { margin-top: 6px; }
 .privacy { margin-top: 14px; }
 
+
+/* ── Phone polish ── */
+@media (max-width: 420px) {
+  .home-head .wordmark { font-size: 1.6rem; }
+  .home-head > .row { width: 100%; }
+  .home-head > .row .btn { flex: 1; }
+}
+/* Hover feedback for mouse users only, so taps don't leave things highlighted. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+  .tx:hover, .stmt-row:hover, .group-card:hover, .person-btn:hover { background: var(--surface-2); }
+  .person-chip:hover, .mini-chip:hover, .name-chip:hover, .cat:hover { border-color: var(--ink-2); }
+  .text-btn:hover { text-decoration: underline; }
+  .fab:hover { filter: brightness(1.06); }
+}
+.card .segmented { margin-bottom: 12px; }

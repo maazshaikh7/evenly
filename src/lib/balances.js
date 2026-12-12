@@ -127,3 +127,34 @@ export function statement(txs, memberId) {
 
 /** Everyone whose balance a transaction touches. */
 export const involvedIn = (tx) => [...new Set([...Object.keys(tx?.paid_by || {}), ...Object.keys(tx?.split || {})])];
+
+/**
+ * Who owes whom, pair by pair, without combining debts across people.
+ * In each transaction everyone's share is owed to the payers in proportion to what
+ * they paid; a payment from A to B reduces what A owes B. Returns
+ * [{ from, to, amount }] in the group currency, largest first.
+ */
+export function pairwiseDebts(txs) {
+  const owe = {}; // owe[a][b] = what a owes b
+  const add = (a, b, v) => { if (a === b || !v) return; (owe[a] ||= {}); owe[a][b] = (owe[a][b] || 0) + v; };
+  for (const tx of txs) {
+    const { paid, owed } = baseMaps(tx);
+    const total = Object.values(paid).reduce((s, v) => s + v, 0);
+    if (total <= 0) continue;
+    for (const [i, share] of Object.entries(owed)) {
+      for (const [j, p] of Object.entries(paid)) add(i, j, share * (p / total));
+    }
+  }
+  const out = [];
+  const ids = new Set([...Object.keys(owe), ...Object.values(owe).flatMap(Object.keys)]);
+  const list = [...ids];
+  for (let x = 0; x < list.length; x++) {
+    for (let y = x + 1; y < list.length; y++) {
+      const a = list[x], b = list[y];
+      const c = Math.round(((owe[a]?.[b] || 0) - (owe[b]?.[a] || 0)) * 100);
+      if (c > 0) out.push({ from: a, to: b, amount: c / 100 });
+      else if (c < 0) out.push({ from: b, to: a, amount: -c / 100 });
+    }
+  }
+  return out.sort((p, q) => q.amount - p.amount);
+}

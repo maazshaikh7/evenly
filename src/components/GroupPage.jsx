@@ -94,7 +94,7 @@ export default function GroupPage({ groupId, sub, query }) {
   return (
     <div className="page group-page">
       <TopBar
-        left={<button className="icon-btn" onClick={() => go('')} aria-label="All groups">‹</button>}
+        left={<button className="icon-btn chev" onClick={() => go('')} aria-label="All groups">‹</button>}
         title={<span className="group-title"><span aria-hidden="true">{group.emoji}</span> {group.name}</span>}
         right={<>
           <button className="icon-btn" onClick={() => shareGroup(group)} aria-label="Share invite link">⤴</button>

@@ -96,15 +96,15 @@ export default function Personal() {
   return (
     <div className="page personal-page">
       <TopBar
-        left={<button className="icon-btn" onClick={() => go('')} aria-label="Back">‹</button>}
+        left={<button className="icon-btn chev" onClick={() => go('')} aria-label="Back">‹</button>}
         title="My spending"
         right={<button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Budgets and settings">⚙</button>}
       />
 
       <div className="month-nav">
-        <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month">‹</button>
+        <button className="icon-btn chev" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month">‹</button>
         <strong>{monthName(month)}</strong>
-        <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isThisMonth} aria-label="Next month">›</button>
+        <button className="icon-btn chev" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isThisMonth} aria-label="Next month">›</button>
       </div>
 
       <section className="hero">
@@ -229,7 +229,7 @@ function PersonalForm({ row, currency: home, onDone }) {
         <select className="cur-select" value={cur} onChange={(e) => changeCur(e.target.value)} aria-label="Currency">
           {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <input className="amount-input" inputMode="decimal" placeholder="0.00" value={amount} autoFocus={!row.id}
+        <input className="amount-input" inputMode="decimal" placeholder="0.00" value={amount}
           onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" />
       </div>
       {foreign && (

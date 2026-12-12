@@ -86,7 +86,7 @@ export function Spinner({ label = 'Loading' }) {
 export function Toaster() {
   const [items, setItems] = useState([]);
   useEffect(() => onToast((t) => {
-    setItems((xs) => [...xs, t]);
+    setItems([t]); // newest only, so messages never pile up
     setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== t.id)), 3200);
   }), []);
   return (

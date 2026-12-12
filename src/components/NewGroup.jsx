@@ -42,7 +42,7 @@ export default function NewGroup() {
       <form className="form" onSubmit={submit}>
         <div className="field">
           <label htmlFor="gname">Group name</label>
-          <input id="gname" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Lisbon trip, Flat 4B, Friday dinners" maxLength={80} />
+          <input id="gname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Lisbon trip, Flat 4B, Friday dinners" maxLength={80} />
         </div>
 
         <div className="field">
