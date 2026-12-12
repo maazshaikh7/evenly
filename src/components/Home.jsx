@@ -3,6 +3,7 @@ import { listMyGroups } from '../lib/api.js';
 import { netBalances } from '../lib/balances.js';
 import { go } from '../lib/router.js';
 import { Empty, Spinner, balanceText } from './ui.jsx';
+import { AppOnPhone } from './AppOnPhone.jsx';
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -26,7 +27,10 @@ export default function Home() {
     <main className="page home">
       <header className="home-head">
         <div className="wordmark" aria-label="Evenly"><span className="bars" aria-hidden="true"><i /><i /></span>Evenly</div>
-        <button className="btn primary" onClick={() => go('new')}>New group</button>
+        <div className="row">
+          <button className="btn" onClick={() => go('me')}><span aria-hidden="true">👛</span> My spending</button>
+          <button className="btn primary" onClick={() => go('new')}>New group</button>
+        </div>
       </header>
 
       {groups.length === 0 ? (
@@ -53,6 +57,8 @@ export default function Home() {
           })}
         </ul>
       )}
+
+      <div className="home-app"><AppOnPhone compact /></div>
 
       <form className="join" onSubmit={join}>
         <label htmlFor="join">Got a link from a friend?</label>

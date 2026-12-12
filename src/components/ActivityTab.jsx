@@ -11,7 +11,7 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export default function ActivityTab({ group, members, me, tick }) {
+export default function ActivityTab({ group, allMembers: members, me, tick }) {
   const [items, setItems] = useState(null);
   useEffect(() => { loadActivity(group.id).then(setItems).catch(() => setItems([])); }, [group.id, tick]);
   if (!items) return <Spinner />;

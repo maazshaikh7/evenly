@@ -13,7 +13,7 @@ export async function listMyGroups() {
   const groups = rows.filter((r) => r.groups);
   if (!groups.length) return [];
   const txs = check(
-    await supabase.from('transactions').select('group_id, paid_by, split, fx_rate, date')
+    await supabase.from('transactions').select('id, group_id, kind, description, category, amount, currency, paid_by, split, fx_rate, date, created_at')
       .in('group_id', groups.map((g) => g.group_id))
   );
   return groups
@@ -38,7 +38,16 @@ export async function loadGroup(id) {
       .order('date', { ascending: false }).order('created_at', { ascending: false }).then(check),
     supabase.from('group_devices').select('member_id').eq('group_id', id).eq('user_id', uid).maybeSingle().then(check),
   ]);
-  return { group, members, txs, me: device?.member_id || null };
+  // Admin info needs supabase/upgrade-2.sql. Without it the app still works, minus admin tools.
+  let admins = [], amAdmin = false, upgraded = true;
+  try {
+    const [a, b] = await Promise.all([
+      supabase.rpc('group_admin_members', { gid: id }).then(check),
+      supabase.rpc('is_group_admin', { gid: id }).then(check),
+    ]);
+    admins = a || []; amAdmin = Boolean(b);
+  } catch { upgraded = false; }
+  return { group, members, txs, me: device?.member_id || null, admins, amAdmin, upgraded };
 }
 
 export async function setMe(groupId, memberId) {
@@ -87,3 +96,30 @@ export function subscribeGroup(groupId, onChange) {
   ch.subscribe();
   return () => { clearTimeout(t); supabase.removeChannel(ch); };
 }
+
+// ── Admin ──
+export const setMemberAdmin = async (memberId, admin) =>
+  check(await supabase.rpc('set_member_admin', { p_member: memberId, p_admin: admin }));
+export const removeMember = async (memberId) => check(await supabase.rpc('remove_member', { p_member: memberId }));
+export const restoreMember = async (memberId) => check(await supabase.rpc('restore_member', { p_member: memberId }));
+
+// ── Personal spending (private to this sign-in) ──
+export async function loadPersonal() {
+  const uid = await currentUserId();
+  const [settings, expenses] = await Promise.all([
+    supabase.from('personal_settings').select('*').eq('user_id', uid).maybeSingle().then(check),
+    supabase.from('personal_expenses').select('*').eq('user_id', uid)
+      .order('date', { ascending: false }).order('created_at', { ascending: false }).then(check),
+  ]);
+  return { settings, expenses };
+}
+export async function savePersonalSettings(patch) {
+  const uid = await currentUserId();
+  return check(await supabase.from('personal_settings')
+    .upsert({ user_id: uid, ...patch, updated_at: new Date().toISOString() }).select().single());
+}
+export async function savePersonalExpense(row) {
+  if (row.id) return check(await supabase.from('personal_expenses').update(row).eq('id', row.id).select().single());
+  return check(await supabase.from('personal_expenses').insert(row).select().single());
+}
+export const deletePersonalExpense = async (id) => check(await supabase.from('personal_expenses').delete().eq('id', id));

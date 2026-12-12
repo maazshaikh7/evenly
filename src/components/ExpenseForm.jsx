@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addMember, deleteTx, logActivity, saveTx } from '../lib/api.js';
+import { clearDraft, peekDraft } from '../lib/draft.js';
+import { imageToBase64 } from '../lib/image.js';
 import { CATEGORIES } from '../lib/categories.js';
 import { CURRENCIES, fetchRate } from '../lib/currency.js';
 import { formatMoney, fromCents, toCents, todayISO, uid } from '../lib/money.js';
@@ -10,38 +12,40 @@ import { Avatar, Segmented, TopBar } from './ui.jsx';
 
 const centsMapToAmounts = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, fromCents(v)]));
 
-async function imageToBase64(file, maxSide = 1600) {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
-}
-
-export default function ExpenseForm({ group, members, me, tx, onDone }) {
-  const meta = tx?.split_meta || {};
-  const [people, setPeople] = useState(members);
+export default function ExpenseForm({ group, members, allMembers = members, me, tx, amAdmin, upgraded, onDone }) {
+  // A prepared expense from the assistant, if one is waiting.
+  const [draft] = useState(() => (tx ? null : peekDraft(group.id)));
+  useEffect(() => clearDraft, []);
+  const meta = tx?.split_meta || draft || {};
+  // Removed people stay on expenses they were already part of, so editing doesn't change old splits.
+  const keep = (m) => !m.archived || (tx && (tx.paid_by[m.id] !== undefined || tx.split[m.id] !== undefined));
+  const base = () => [...members, ...allMembers.filter((m) => m.archived && keep(m)), ...(draft?.extraPeople || [])]
+    .filter((m, i, a) => a.findIndex((x) => x.id === m.id) === i);
+  const [people, setPeople] = useState(base);
   useEffect(() => {
     // Keep people added inline, and pick up members others add while the form is open.
-    setPeople((p) => [...members, ...p.filter((x) => !members.some((m) => m.id === x.id))]);
-  }, [members]);
+    setPeople((p) => { const b = base(); return [...b, ...p.filter((x) => !b.some((m) => m.id === x.id))]; });
+  }, [members, allMembers]); // eslint-disable-line
   const ids = people.map((m) => m.id);
 
-  const [description, setDescription] = useState(tx?.description || '');
-  const [amount, setAmount] = useState(tx ? String(tx.amount) : '');
-  const [currency, setCurrency] = useState(tx?.currency || group.currency);
-  const [rate, setRate] = useState(tx ? String(Number(tx.fx_rate)) : '1');
-  const [rateState, setRateState] = useState(tx ? 'saved' : 'idle');
-  const [date, setDate] = useState(tx?.date || todayISO());
-  const [category, setCategory] = useState(tx?.category || 'food');
-  const [notes, setNotes] = useState(tx?.notes || '');
+  const src = tx || draft;
+  const [description, setDescription] = useState(src?.description || '');
+  const [amount, setAmount] = useState(src ? String(src.amount) : '');
+  const [currency, setCurrency] = useState(src?.currency || group.currency);
+  const [rate, setRate] = useState(tx ? String(Number(tx.fx_rate)) : draft?.rate ? String(draft.rate) : '1');
+  const [rateState, setRateState] = useState(tx ? 'saved' : draft?.rate ? 'auto' : 'idle');
+  const [date, setDate] = useState(src?.date || todayISO());
+  const [category, setCategory] = useState(src?.category || 'food');
+  const [notes, setNotes] = useState(src?.notes || '');
   const [payMode, setPayMode] = useState(meta.payMode || 'single');
   const [payer, setPayer] = useState(meta.payer || Object.keys(tx?.paid_by || {})[0] || me);
   const [payValues, setPayValues] = useState(meta.payValues || {});
   const [mode, setMode] = useState(meta.mode || 'equal');
   const [included, setIncluded] = useState(meta.included || members.map((m) => m.id));
+  useEffect(() => {
+    // A draft in another currency still needs its exchange rate.
+    if (draft && draft.currency !== group.currency && !draft.rate) loadRate(draft.currency, draft.date);
+  }, []); // eslint-disable-line
   const [values, setValues] = useState(meta.values || { exact: {}, percent: {}, shares: {} });
   const [items, setItems] = useState(meta.items || []);
   const [tax, setTax] = useState(meta.tax || '');
@@ -170,8 +174,8 @@ export default function ExpenseForm({ group, members, me, tx, onDone }) {
     };
     try {
       await saveTx(row);
-      await logActivity(group.id, me, tx ? 'edited' : 'added',
-        `${tx ? 'edited' : 'added'} “${row.description}” (${formatMoney(row.amount, currency)})`);
+      const summary = `${tx ? 'edited' : 'added'} “${row.description}” (${formatMoney(row.amount, currency)})`;
+      await logActivity(group.id, me, tx ? 'edited' : 'added', summary);
       toast(tx ? 'Expense updated' : 'Expense added');
       onDone();
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
@@ -182,7 +186,8 @@ export default function ExpenseForm({ group, members, me, tx, onDone }) {
     setBusy(true);
     try {
       await deleteTx(tx.id);
-      await logActivity(group.id, me, 'deleted', `deleted “${tx.description}” (${formatMoney(tx.amount, tx.currency)})`);
+      const summary = `deleted “${tx.description}” (${formatMoney(tx.amount, tx.currency)})`;
+      await logActivity(group.id, me, 'deleted', summary);
       toast('Expense deleted');
       onDone();
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
@@ -427,7 +432,9 @@ export default function ExpenseForm({ group, members, me, tx, onDone }) {
         )}
 
         <button className="btn primary big block" onClick={save} disabled={busy}>{busy ? 'Saving…' : tx ? 'Save changes' : 'Add expense'}</button>
-        {tx && <button className="btn danger block" onClick={remove} disabled={busy}>Delete expense</button>}
+        {tx && (!upgraded || amAdmin || tx.created_by === me
+          ? <button className="btn danger block" onClick={remove} disabled={busy}>Delete expense</button>
+          : <p className="hint center">Only the person who added this, or a group admin, can delete it.</p>)}
       </div>
     </div>
   );

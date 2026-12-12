@@ -1,6 +1,6 @@
 // Minimal network-first service worker: makes the app installable and
 // lets the shell open offline. Data always comes fresh from Supabase.
-const CACHE = 'evenly-v1';
+const CACHE = 'evenly-v2';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', (e) => {
@@ -17,3 +17,4 @@ self.addEventListener('fetch', (e) => {
       .catch(() => caches.match(req).then((r) => r || caches.match('/')))
   );
 });
+

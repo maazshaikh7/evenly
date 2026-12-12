@@ -41,7 +41,7 @@ export default async function handler(req, res) {
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+        model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
         max_tokens: 2000,
         messages: [{
           role: 'user',

@@ -9,6 +9,8 @@ import ExpensesTab from './ExpensesTab.jsx';
 import BalancesTab from './BalancesTab.jsx';
 import StatsTab from './StatsTab.jsx';
 import ActivityTab from './ActivityTab.jsx';
+import StatementTab from './StatementTab.jsx';
+import Assistant from './Assistant.jsx';
 import ExpenseForm from './ExpenseForm.jsx';
 import SettleForm from './SettleForm.jsx';
 import Settings from './Settings.jsx';
@@ -16,6 +18,7 @@ import Settings from './Settings.jsx';
 const TABS = [
   { id: 'expenses', label: 'Expenses' },
   { id: 'balances', label: 'Balances' },
+  { id: 'statement', label: 'Statement' },
   { id: 'stats', label: 'Stats' },
   { id: 'activity', label: 'Activity' },
 ];
@@ -34,6 +37,7 @@ export default function GroupPage({ groupId, sub, query }) {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('expenses');
   const [activityTick, setActivityTick] = useState(0);
+  const [statementFor, setStatementFor] = useState(null);
 
   const reload = useCallback(async () => {
     try { setData(await loadGroup(groupId)); setActivityTick((t) => t + 1); }
@@ -53,7 +57,9 @@ export default function GroupPage({ groupId, sub, query }) {
     return () => off();
   }, [groupId, reload]);
 
-  const memberIds = useMemo(() => data?.members.map((m) => m.id) || [], [data]);
+  // Removed (archived) people stay in history but can't be picked for new expenses.
+  const active = useMemo(() => data?.members.filter((m) => !m.archived) || [], [data]);
+  const memberIds = useMemo(() => active.map((m) => m.id), [active]);
   const net = useMemo(() => (data ? netBalances(data.txs, memberIds) : {}), [data, memberIds]);
 
   if (error === 'notfound') {
@@ -62,10 +68,12 @@ export default function GroupPage({ groupId, sub, query }) {
   if (error) return <div className="center-screen pad"><div className="notice"><h2>Something went wrong</h2><p>{error}</p><button className="btn" onClick={() => location.reload()}>Try again</button></div></div>;
   if (!data) return <Spinner />;
 
-  const { group, members, txs, me } = data;
-  const ctx = { group, members, txs, me, net, reload };
+  const { group, txs, me, admins, amAdmin, upgraded } = data;
+  const allMembers = data.members;
+  const ctx = { group, members: active, allMembers, txs, me, net, reload, admins, amAdmin, upgraded };
+  const openStatement = (id) => { setStatementFor(id); setTab('statement'); };
 
-  if (!me) return <WhoAmI group={group} members={members} onPicked={reload} />;
+  if (!me) return <WhoAmI group={group} members={active} onPicked={reload} />;
 
   const back = () => go(`g/${groupId}`);
   if (sub[0] === 'add') return <ExpenseForm {...ctx} onDone={back} />;
@@ -79,10 +87,11 @@ export default function GroupPage({ groupId, sub, query }) {
       initial={{ from: query.get('from'), to: query.get('to'), amount: query.get('amount') }} />;
   }
   if (sub[0] === 'settings') return <Settings {...ctx} onDone={back} />;
+  if (sub[0] === 'assistant') return <Assistant {...ctx} onDone={back} />;
 
   const myNet = net[me] || 0;
   const mine = balanceText(myNet, group.currency);
-  const meMember = members.find((m) => m.id === me);
+  const meMember = allMembers.find((m) => m.id === me);
 
   return (
     <div className="page group-page">
@@ -114,14 +123,20 @@ export default function GroupPage({ groupId, sub, query }) {
 
       <div className="tab-body">
         {tab === 'expenses' && <ExpensesTab {...ctx} />}
-        {tab === 'balances' && <BalancesTab {...ctx} />}
+        {tab === 'balances' && <BalancesTab {...ctx} onPerson={openStatement} />}
+        {tab === 'statement' && <StatementTab {...ctx} who={statementFor || me} onWho={setStatementFor} />}
         {tab === 'stats' && <StatsTab {...ctx} />}
         {tab === 'activity' && <ActivityTab {...ctx} tick={activityTick} />}
       </div>
 
-      <button className="fab" onClick={() => go(`g/${groupId}/add`)}>
-        <span aria-hidden="true">＋</span> Add expense
-      </button>
+      <div className="fab-row">
+        <button className="fab secondary" onClick={() => go(`g/${groupId}/assistant`)} aria-label="Ask the assistant">
+          <span aria-hidden="true">✨</span> Ask
+        </button>
+        <button className="fab" onClick={() => go(`g/${groupId}/add`)}>
+          <span aria-hidden="true">＋</span> Add expense
+        </button>
+      </div>
     </div>
   );
 }

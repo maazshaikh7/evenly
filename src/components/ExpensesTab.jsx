@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { myShare } from '../lib/balances.js';
+import { myShare, statement } from '../lib/balances.js';
 import { categoryOf } from '../lib/categories.js';
 import { formatMoney } from '../lib/money.js';
 import { go } from '../lib/router.js';
@@ -11,9 +11,11 @@ const monthLabel = (iso) =>
 const dayLabel = (iso) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-export default function ExpensesTab({ group, members, txs, me }) {
+export default function ExpensesTab({ group, members, allMembers, txs, me }) {
   const [q, setQ] = useState('');
-  const name = (id) => (id === me ? 'You' : members.find((m) => m.id === id)?.name || 'Someone');
+  const name = (id) => (id === me ? 'You' : allMembers.find((m) => m.id === id)?.name || 'Someone');
+  // Your balance right after each transaction, like a bank statement.
+  const after = useMemo(() => Object.fromEntries(statement(txs, me).map((r) => [r.tx.id, r.after])), [txs, me]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -80,7 +82,14 @@ export default function ExpensesTab({ group, members, txs, me }) {
                           : `${payers.length > 1 ? `${payers.length} people` : name(payers[0])} paid ${formatMoney(t.amount, t.currency)}${foreign ? ` (${formatMoney(t.amount * t.fx_rate, group.currency)})` : ''}`}
                       </span>
                     </span>
-                    {right}
+                    <span className="tx-end">
+                      {right}
+                      {after[t.id] !== undefined && (
+                        <span className="tx-bal" title="Your balance after this">
+                          bal {Math.abs(after[t.id]) < 0.005 ? 'square' : formatMoney(after[t.id], group.currency, { signed: true })}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </li>
               );

@@ -5,7 +5,7 @@ import { formatMoney, fromCents, toCents, todayISO } from '../lib/money.js';
 import { toast } from '../lib/toast.js';
 import { Avatar, TopBar } from './ui.jsx';
 
-export default function SettleForm({ group, members, me, net, tx, initial = {}, onDone }) {
+export default function SettleForm({ group, members, allMembers = members, me, net, tx, amAdmin, upgraded, initial = {}, onDone }) {
   const valid = (id) => members.some((m) => m.id === id);
   const [from, setFrom] = useState(tx ? Object.keys(tx.paid_by)[0] : valid(initial.from) ? initial.from : me);
   const [to, setTo] = useState(tx ? Object.keys(tx.split)[0] : valid(initial.to) ? initial.to : members.find((m) => m.id !== me)?.id);
@@ -16,7 +16,9 @@ export default function SettleForm({ group, members, me, net, tx, initial = {}, 
   const [notes, setNotes] = useState(tx?.notes || '');
   const [busy, setBusy] = useState(false);
 
-  const byId = Object.fromEntries(members.map((m) => [m.id, m]));
+  const byId = Object.fromEntries(allMembers.map((m) => [m.id, m]));
+  // Keep removed people pickable only on a payment they're already part of.
+  const pickable = allMembers.filter((m) => !m.archived || (tx && (tx.paid_by[m.id] !== undefined || tx.split[m.id] !== undefined)));
   const label = (id) => (id === me ? 'You' : byId[id]?.name || 'Someone');
   const cents = toCents(amount);
   const rateNum = parseFloat(rate) || 0;
@@ -41,7 +43,8 @@ export default function SettleForm({ group, members, me, net, tx, initial = {}, 
         amount: amt, currency, fx_rate: foreign ? rateNum : 1, date,
         paid_by: { [from]: amt }, split: { [to]: amt }, split_meta: {}, notes: notes.trim(),
       });
-      await logActivity(group.id, me, 'settled', `recorded ${byId[from]?.name} paying ${byId[to]?.name} ${formatMoney(amt, currency)}`);
+      const summary = `recorded ${byId[from]?.name} paying ${byId[to]?.name} ${formatMoney(amt, currency)}`;
+      await logActivity(group.id, me, 'settled', summary);
       toast('Payment recorded');
       onDone();
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
@@ -52,7 +55,8 @@ export default function SettleForm({ group, members, me, net, tx, initial = {}, 
     setBusy(true);
     try {
       await deleteTx(tx.id);
-      await logActivity(group.id, me, 'deleted', `deleted a payment of ${formatMoney(tx.amount, tx.currency)}`);
+      const summary = `deleted a payment of ${formatMoney(tx.amount, tx.currency)}`;
+      await logActivity(group.id, me, 'deleted', summary);
       onDone();
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
@@ -61,7 +65,7 @@ export default function SettleForm({ group, members, me, net, tx, initial = {}, 
     <fieldset className="field">
       <legend className="label">{legend}</legend>
       <div className="chip-row">
-        {members.filter((m) => m.id !== exclude).map((m) => (
+        {pickable.filter((m) => m.id !== exclude).map((m) => (
           <button type="button" key={m.id} className={`person-chip ${value === m.id ? 'on' : ''}`} onClick={() => onChange(m.id)} aria-pressed={value === m.id}>
             <Avatar member={m} size={24} />{label(m.id)}
           </button>
@@ -124,7 +128,9 @@ export default function SettleForm({ group, members, me, net, tx, initial = {}, 
         </div>
 
         <button className="btn primary big block" onClick={save} disabled={!ok || busy}>{busy ? 'Saving…' : 'Record payment'}</button>
-        {tx && <button className="btn danger block" onClick={remove} disabled={busy}>Delete payment</button>}
+        {tx && (!upgraded || amAdmin || tx.created_by === me
+          ? <button className="btn danger block" onClick={remove} disabled={busy}>Delete payment</button>
+          : <p className="hint center">Only the person who recorded this, or a group admin, can delete it.</p>)}
       </div>
     </div>
   );

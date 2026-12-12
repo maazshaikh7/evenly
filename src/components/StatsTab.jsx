@@ -21,7 +21,7 @@ function Bars({ rows, currency }) {
   );
 }
 
-export default function StatsTab({ group, members, txs, me }) {
+export default function StatsTab({ group, allMembers: members, txs, me }) {
   const s = useMemo(() => groupStats(txs), [txs]);
 
   const timeline = useMemo(() => {

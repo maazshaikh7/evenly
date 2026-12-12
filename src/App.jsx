@@ -5,6 +5,7 @@ import { Spinner, Toaster } from './components/ui.jsx';
 import Home from './components/Home.jsx';
 import NewGroup from './components/NewGroup.jsx';
 import GroupPage from './components/GroupPage.jsx';
+import Personal from './components/Personal.jsx';
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -30,6 +31,8 @@ export default function App() {
     screen = <div className="center-screen pad"><div className="notice"><h2>Can’t connect</h2><p>{error}</p></div></div>;
   } else if (!ready) {
     screen = <Spinner />;
+  } else if (parts[0] === 'me') {
+    screen = <Personal />;
   } else if (parts[0] === 'new') {
     screen = <NewGroup />;
   } else if (parts[0] === 'g' && parts[1]) {

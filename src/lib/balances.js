@@ -104,3 +104,26 @@ export function groupStats(txs) {
   }
   return { total, count: expenses.length, byCategory, consumed, paidBy, byDay };
 }
+
+/**
+ * A bank-style statement for one person: every transaction they're part of,
+ * oldest first, with their balance before and after it (group currency).
+ * Positive balance = is owed money, negative = owes money.
+ */
+export function statement(txs, memberId) {
+  let bal = 0;
+  const rows = [];
+  for (const tx of [...txs].sort(byDate)) {
+    const { paid, owed } = baseMaps(tx);
+    const p = paid[memberId] || 0;
+    const o = owed[memberId] || 0;
+    if (Math.abs(p) < EPS && Math.abs(o) < EPS) continue;
+    const before = bal;
+    bal += p - o;
+    rows.push({ tx, paid: p, owed: o, change: p - o, before, after: bal });
+  }
+  return rows;
+}
+
+/** Everyone whose balance a transaction touches. */
+export const involvedIn = (tx) => [...new Set([...Object.keys(tx?.paid_by || {}), ...Object.keys(tx?.split || {})])];

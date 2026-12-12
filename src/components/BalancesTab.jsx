@@ -7,7 +7,7 @@ import { Avatar, Empty } from './ui.jsx';
 const ageTone = (days) => (days >= 30 ? 'old' : days >= 7 ? 'aging' : 'fresh');
 const ageText = (days) => (days === 0 ? 'Owing since today' : days === 1 ? '1 day unpaid' : `${days} days unpaid`);
 
-export default function BalancesTab({ group, members, txs, me, net }) {
+export default function BalancesTab({ group, members, txs, me, net, onPerson }) {
   const plan = useMemo(() => simplifyDebts(net), [net]);
   const ages = useMemo(() => debtAges(txs), [txs]);
   const max = Math.max(1, ...Object.values(net).map(Math.abs));
@@ -26,10 +26,10 @@ export default function BalancesTab({ group, members, txs, me, net }) {
             const age = v < -0.004 ? ages[m.id]?.debt : null;
             return (
               <li key={m.id} className={m.id === me ? 'me' : ''}>
-                <div className="seesaw-who">
+                <button type="button" className="seesaw-who" onClick={() => onPerson?.(m.id)} title="See statement">
                   <Avatar member={m} size={28} />
                   <span>{m.id === me ? `${m.name} (you)` : m.name}</span>
-                </div>
+                </button>
                 <div className="seesaw-track" aria-hidden="true">
                   <span className={`seesaw-bar ${v >= 0 ? 'pos' : 'neg'}`}
                     style={v >= 0 ? { left: '50%', width: `${pct}%` } : { right: '50%', width: `${pct}%` }} />
@@ -75,7 +75,7 @@ export default function BalancesTab({ group, members, txs, me, net }) {
             })}
           </ul>
         )}
-        <p className="hint">Debts are combined so the group needs as few transfers as possible. The day count starts from the oldest expense still unpaid.</p>
+        <p className="hint">Tap a name above to see their statement. Debts are combined so the group needs as few transfers as possible. The day count starts from the oldest expense still unpaid.</p>
       </section>
 
       <button className="btn block" onClick={() => go(`g/${group.id}/settle`)}>Record a different payment</button>
